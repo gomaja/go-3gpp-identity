@@ -7,8 +7,8 @@ IMSI/IMEI/IMEISV validation, and three-octet PLMN identity coding.
 
 The module implements the scope of
 [issue #1](https://github.com/gomaja/go-3gpp-identity/issues/1), using only the
-standard library. Location identities, SUPI, SUCI and temporary identities
-are outside this scope.
+standard library. MSISDN/E.164 numbers, location identities, SUPI, SUCI and
+temporary identities are outside this scope.
 
 ## Install
 
@@ -41,12 +41,17 @@ p, err = identity.DecodePLMN(raw[:]) // err = nil
 text := p.String() // "001-01"
 ```
 
-Choose the MNC length from configuration; it cannot be inferred from an IMSI
-(TS 23.003 V20.1.0 §2.2 NOTE 1). The six-digit IMSI minimum follows from its
-MCC/MNC/MSIN structure (§2.2); §2.3 specifies the fifteen-digit maximum.
+Choose the MNC length from configuration (TS 23.003 V20.2.0 §2.2 NOTE 1).
+The package requires at least one MSIN digit, so `SplitIMSI` needs at least
+six digits with a two-digit MNC or seven with a three-digit MNC.
+`ValidateIMSI` checks the overall range of 6–15 ASCII digits.
+
+PLMN validation checks the encoding only. For MCC `001`, MNC `25` encodes
+as `00 f1 52` and MNC `025` as `00 51 20`. Both round-trip exactly.
+Check assignments and overlapping MNCs against your network configuration.
 
 The check digit is for manual entry, such as a printed IMEI. Transmitted
-IMEIs carry a zero spare digit (TS 23.003 V20.1.0 §6.2.1; MAP: TS 29.002
+IMEIs carry a zero spare digit (TS 23.003 V20.2.0 §6.2.1 and TS 29.002
 V19.1.0 §17.7.8). Use `ValidateIMEISpareDigit` for a sender's transmitted
 IMEI, and `ValidateSentIMEISV` to reject reserved SVN 99 (§6.3).
 `ValidateIMEI` and `ValidateIMEISV` check the decimal structure independently

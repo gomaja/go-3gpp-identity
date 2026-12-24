@@ -3,6 +3,7 @@ package identity_test
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestSplitIMSI(t *testing.T) {
 			t.Fatalf("partial output on error: %q %q %q", a, b, c)
 		}
 	}
-	for _, n := range []int{-1, 0, 1, 4} {
+	for _, n := range []int{math.MinInt, -1, 0, 1, 4, math.MaxInt} {
 		a, b, c, err := identity.SplitIMSI("001010123456789", n)
 		assertError(t, err, identity.ErrMNCLength, fmt.Sprintf(" (got MNC length %d)", n))
 		if a != "" || b != "" || c != "" {
@@ -59,9 +60,12 @@ func TestSplitIMSI(t *testing.T) {
 }
 
 func TestIMEICheckDigit(t *testing.T) {
-	// First vector: 3GPP TS 23.003 V20.1.0 Annex B.3. Other vectors were
+	// First vector: 3GPP TS 23.003 V20.2.0 Annex B.3. Other vectors were
 	// checked by an independent ISO/IEC 7812 Luhn implementation.
-	for _, digits := range []string{"260531793113837", "490154203237518", "352099001761481", "000000000000000"} {
+	for _, digits := range []string{
+		"260531793113837", "490154203237518", "352099001761481",
+		"000000000000000", "999999999999994", // sums 0 and 126
+	} {
 		cd, err := identity.IMEICheckDigit(digits[:14])
 		if err != nil || cd != digits[14] {
 			t.Fatalf("%s: %q %v", digits, cd, err)
@@ -137,7 +141,7 @@ func TestNewPLMN(t *testing.T) {
 	}
 	for _, field := range []string{"MCC", "MNC"} {
 		for pos := range 3 {
-			for d := 0; d < 256; d++ {
+			for d := range 256 {
 				if d >= '0' && d <= '9' {
 					continue
 				}
@@ -163,13 +167,20 @@ func TestPLMNVectors(t *testing.T) {
 		mcc, mnc string
 		raw      [3]byte
 	}{
-		{"001", "01", [3]byte{0x00, 0xf1, 0x10}}, {"310", "260", [3]byte{0x13, 0x00, 0x62}}, {"262", "01", [3]byte{0x62, 0xf2, 0x10}},
+		{"001", "01", [3]byte{0x00, 0xf1, 0x10}},
+		{"310", "260", [3]byte{0x13, 0x00, 0x62}},
+		{"262", "01", [3]byte{0x62, 0xf2, 0x10}},
+		{"001", "25", [3]byte{0x00, 0xf1, 0x52}},
+		{"001", "025", [3]byte{0x00, 0x51, 0x20}},
+		{"000", "000", [3]byte{}},
 	} {
 		p, err := identity.NewPLMN(tc.mcc, tc.mnc)
 		if err != nil || p.MCC != tc.mcc || p.MNC != tc.mnc || p.Bytes() != tc.raw {
 			t.Fatalf("%+v: %+v %v", tc, p, err)
 		}
-		decoded, err := identity.DecodePLMN(tc.raw[:])
+		buf := tc.raw
+		decoded, err := identity.DecodePLMN(buf[:])
+		clear(buf[:]) // callers may reuse the receive buffer immediately
 		if err != nil || decoded != p || p.String() != tc.mcc+"-"+tc.mnc {
 			t.Fatalf("%+v: %+v %v", tc, decoded, err)
 		}

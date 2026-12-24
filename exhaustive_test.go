@@ -68,14 +68,13 @@ func referenceEncode(mcc, mnc string) [3]byte {
 }
 
 func TestPLMNExhaustiveOctets(t *testing.T) {
-	// The sweep runs in one goroutine, so the race detector has nothing to
-	// find in it and only makes it about ten times slower.
-	if testing.Short() || raceEnabled {
-		t.Skip("all 2^24 three-octet inputs; skipped with -short and -race")
+	if testing.Short() {
+		t.Skip("all 2^24 three-octet inputs")
 	}
+	t.Parallel()
 	start := time.Now()
 	valid := 0
-	for v := 0; v < 1<<24; v++ {
+	for v := range 1 << 24 {
 		b := [3]byte{byte(v), byte(v >> 8), byte(v >> 16)}
 		want, ok := referencePLMN(b[:])
 		p, err := identity.DecodePLMN(b[:])
@@ -97,10 +96,11 @@ func TestPLMNExhaustiveOctets(t *testing.T) {
 	if valid != 1100000 {
 		t.Fatalf("valid count %d", valid)
 	}
-	t.Logf("16777216 inputs; %d valid; elapsed %s", valid, time.Since(start))
+	t.Logf("16777216 inputs, %d valid, %d invalid, elapsed %s", valid, 1<<24-valid, time.Since(start))
 }
 
 func TestPLMNExhaustiveValid(t *testing.T) {
+	t.Parallel()
 	for c := range 1000 {
 		mcc := fmt.Sprintf("%03d", c)
 		for n := range 1100 {
@@ -122,6 +122,25 @@ func TestPLMNExhaustiveValid(t *testing.T) {
 			if err != nil || decoded != p {
 				t.Fatalf("%+v: %+v %v", p, decoded, err)
 			}
+		}
+	}
+}
+
+func TestIMEIExhaustiveSNR(t *testing.T) {
+	if testing.Short() {
+		t.Skip("all six-digit serial numbers for one TAC")
+	}
+	t.Parallel()
+	// Fix the TAC from TS 23.003 Annex B.3 and vary every SNR digit,
+	// including the leading zeros (TS 23.003 §6.2.1).
+	for snr := range 1_000_000 {
+		body := fmt.Sprintf("26053179%06d", snr)
+		want := referenceCD(body)
+		if got, err := identity.IMEICheckDigit(body); err != nil || got != want {
+			t.Fatalf("%s: got %q, %v, want %q", body, got, err, want)
+		}
+		if err := identity.VerifyIMEICheckDigit(body + string(want)); err != nil {
+			t.Fatalf("%s: %v", body, err)
 		}
 	}
 }

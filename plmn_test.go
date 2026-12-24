@@ -11,8 +11,8 @@ import (
 )
 
 func TestPLMNIdentityDigits(t *testing.T) {
-	for pos := 0; pos < 6; pos++ {
-		for digit := byte(0); digit < 16; digit++ {
+	for pos := range 6 {
+		for digit := range byte(16) {
 			raw := []byte{0x21, 0x63, 0x54}
 			shift := uint(pos%2) * 4
 			raw[pos/2] = raw[pos/2]&^(0xf<<shift) | digit<<shift

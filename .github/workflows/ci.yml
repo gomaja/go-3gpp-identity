@@ -78,6 +78,15 @@ jobs:
         run: go build ./...
       - name: go test
         run: go test ./... -count=1 -timeout 900s
+      - name: Fuzz identity codecs
+        if: matrix.name == 'stable'
+        shell: bash
+        run: |
+          targets="$(go test -list '^Fuzz' . | grep '^Fuzz')"
+          while read -r target; do
+            echo "== $target =="
+            go test -run '^$' -fuzz "^${target}$" -fuzztime 5s -parallel 2 .
+          done <<< "$targets"
 
   test-linux-race:
     name: test-linux race

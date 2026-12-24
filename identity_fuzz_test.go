@@ -46,6 +46,8 @@ func referenceCD(s string) byte {
 var stringSeeds = []string{"", "0", "12345", "123456", "1234567", "001010123456789", "1234567890123456", "12345678901234567", "260531793113837", "490154203237518", "352099001761481", "0000000000000", "00000000000000", "260531793113830", "2605317931138398", "2605317931138399", "x", "12x34", "\x00\xff", "１２３４５６", "١٢٣٤٥٦"}
 
 func FuzzIMSI(f *testing.F) {
+	f.Add("0010250", 3)
+	f.Add("0010250", 2)
 	for _, s := range stringSeeds {
 		for _, n := range []int{-1, 0, 1, 2, 3, 4} {
 			f.Add(s, n)
@@ -79,6 +81,8 @@ func FuzzIMSI(f *testing.F) {
 }
 
 func FuzzIMEI(f *testing.F) {
+	f.Add("99999999999999")
+	f.Add("999999999999994")
 	for _, s := range stringSeeds {
 		f.Add(s)
 	}
@@ -130,6 +134,8 @@ func FuzzIMEISV(f *testing.F) {
 }
 
 func FuzzDecodePLMN(f *testing.F) {
+	f.Add([]byte{0, 0xf1, 0x52})
+	f.Add([]byte{0, 0x51, 0x20})
 	for _, b := range [][]byte{nil, {}, {0, 0}, {0, 0xf1, 0x10}, {0x13, 0, 0x62}, {0x62, 0xf2, 0x10}, {0xff, 0xff, 0xff}, {0, 0, 0, 0}, {0xa0, 0, 0}, {0, 0xa0, 0}} {
 		f.Add(b)
 	}
@@ -170,6 +176,8 @@ func referenceField(s, field string, min, max int, length error) (string, error)
 }
 
 func FuzzNewPLMN(f *testing.F) {
+	f.Add("001", "25")
+	f.Add("001", "025")
 	for _, p := range [][2]string{{"", ""}, {"001", ""}, {"001", "01"}, {"310", "260"}, {"262", "01"}, {"000", "00"}, {"999", "999"}, {"a", "01"}, {"001", "x"}, {"00", "01"}, {"0000", "01"}, {"001", "1"}, {"001", "1234"}, {"１２３", "01"}} {
 		f.Add(p[0], p[1])
 	}
